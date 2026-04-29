@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>astro-sim</title>
+
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="css/app.css" />
+
+  <!-- Three.js via import map — no build step needed -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body class="d-flex flex-column vh-100 bg-dark text-light">
+
+  <!-- ── Navbar ─────────────────────────────────────────────────────────── -->
+  <nav class="navbar navbar-dark bg-black border-bottom border-secondary px-3 py-2 flex-shrink-0">
+    <span class="navbar-brand mb-0 h5">astro-sim</span>
+    <div class="d-flex align-items-center gap-2">
+      <button id="btn-toggle-bodies"
+              class="btn btn-sm btn-outline-secondary"
+              style="font-size:0.75rem; padding:2px 8px;"
+              title="Show / hide body inspector">
+        Bodies&nbsp;<span id="nav-body-count" class="badge bg-secondary">0</span>
+      </button>
+      <div id="status-badge" class="badge bg-secondary">disconnected</div>
+    </div>
+  </nav>
+
+  <div class="d-flex flex-grow-1 overflow-hidden">
+
+    <!-- ── Left sidebar ───────────────────────────────────────────────── -->
+    <aside class="sidebar d-flex flex-column gap-2 p-2 overflow-auto border-end border-secondary bg-black flex-shrink-0">
+
+      <!-- Session controls -->
+      <div class="card bg-dark border-secondary">
+        <div class="card-header py-1 text-secondary small">Session</div>
+        <div class="card-body p-2 d-flex flex-column gap-2">
+          <div class="d-flex gap-1">
+            <button id="btn-create" class="btn btn-sm btn-outline-primary flex-fill">
+              New Session
+            </button>
+            <button id="btn-reset" class="btn btn-sm btn-outline-secondary"
+                    title="Disconnect and clear everything">&#8635;</button>
+          </div>
+          <div class="d-flex gap-1">
+            <button id="btn-start" class="btn btn-sm btn-success  flex-fill" disabled>&#9654; Start</button>
+            <button id="btn-pause" class="btn btn-sm btn-warning  flex-fill" disabled>&#9646;&#9646; Pause</button>
+            <button id="btn-stop"  class="btn btn-sm btn-danger   flex-fill" disabled>&#9646; Stop</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings -->
+      <div class="card bg-dark border-secondary">
+        <div class="card-header py-1 text-secondary small d-flex justify-content-between align-items-center">
+          Settings
+          <button id="btn-apply-settings"
+                  class="btn btn-sm btn-outline-secondary py-0 px-1"
+                  style="font-size:0.7rem" disabled>Apply</button>
+        </div>
+        <div class="card-body p-2 d-flex flex-column gap-1">
+          <div>
+            <label class="form-label small mb-0 text-secondary">dt — physics time step (s)</label>
+            <input id="s-dt" type="number" step="0.001" min="0.0001"
+                   class="form-control form-control-sm bg-dark text-light border-secondary"
+                   value="0.005" />
+          </div>
+          <div>
+            <label class="form-label small mb-0 text-secondary">state_hz — world-state rate (Hz)</label>
+            <input id="s-hz" type="number" step="1" min="1"
+                   class="form-control form-control-sm bg-dark text-light border-secondary"
+                   value="30" />
+          </div>
+          <div>
+            <label class="form-label small mb-0 text-secondary">G — gravitational constant</label>
+            <input id="s-g" type="number" step="0.1" min="0"
+                   class="form-control form-control-sm bg-dark text-light border-secondary"
+                   value="6.674" />
+          </div>
+          <div>
+            <label class="form-label small mb-0 text-secondary">&#949; softening (singularity guard)</label>
+            <input id="s-soft" type="number" step="0.1" min="0"
+                   class="form-control form-control-sm bg-dark text-light border-secondary"
+                   value="2" />
+          </div>
+          <div>
+            <label class="form-label small mb-0 text-secondary">Integrator</label>
+            <select id="s-integrator"
+                    class="form-select form-select-sm bg-dark text-light border-secondary">
+              <option value="EULER">Euler</option>
+              <option value="VELOCITY_VERLET" selected>Velocity Verlet</option>
+              <option value="RK4">RK4</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label small mb-0 text-secondary">Collision policy</label>
+            <select id="s-collision"
+                    class="form-select form-select-sm bg-dark text-light border-secondary">
+              <option value="MERGE" selected>Merge</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add body -->
+      <div class="card bg-dark border-secondary">
+        <div class="card-header py-1 text-secondary small">Add Body</div>
+        <div class="card-body p-2 d-flex flex-column gap-1">
+          <div>
+            <label class="form-label small mb-0 text-secondary">id (optional)</label>
+            <input id="b-id" type="text"
+                   class="form-control form-control-sm bg-dark text-light border-secondary"
+                   placeholder="auto-generated if empty" />
+          </div>
+          <div>
+            <label class="form-label small mb-0 text-secondary">position (x, y)</label>
+            <div class="d-flex gap-1">
+              <input id="b-px" type="number"
+                     class="form-control form-control-sm bg-dark text-light border-secondary"
+                     placeholder="x" value="0" />
+              <input id="b-py" type="number"
+                     class="form-control form-control-sm bg-dark text-light border-secondary"
+                     placeholder="y" value="0" />
+            </div>
+          </div>
+          <div>
+            <label class="form-label small mb-0 text-secondary">velocity (vx, vy)</label>
+            <div class="d-flex gap-1">
+              <input id="b-vx" type="number"
+                     class="form-control form-control-sm bg-dark text-light border-secondary"
+                     placeholder="vx" value="0" />
+              <input id="b-vy" type="number"
+                     class="form-control form-control-sm bg-dark text-light border-secondary"
+                     placeholder="vy" value="0" />
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <div class="flex-fill">
+              <label class="form-label small mb-0 text-secondary">mass</label>
+              <input id="b-mass" type="number" min="0.001"
+                     class="form-control form-control-sm bg-dark text-light border-secondary"
+                     value="10" />
+            </div>
+            <div class="flex-fill">
+              <label class="form-label small mb-0 text-secondary">radius</label>
+              <input id="b-radius" type="number" min="0"
+                     class="form-control form-control-sm bg-dark text-light border-secondary"
+                     value="3" />
+            </div>
+          </div>
+          <button id="btn-add-body" class="btn btn-sm btn-outline-success w-100" disabled>
+            + Add Body
+          </button>
+        </div>
+      </div>
+
+      <!-- Presets -->
+      <div class="card bg-dark border-secondary">
+        <div class="card-header py-1 text-secondary small">Presets</div>
+        <div class="card-body p-2 d-flex flex-column gap-1">
+          <button class="btn btn-sm btn-outline-secondary w-100 preset-btn"
+                  data-preset="binary">Binary Star</button>
+          <button class="btn btn-sm btn-outline-secondary w-100 preset-btn"
+                  data-preset="solar">Solar System</button>
+          <button class="btn btn-sm btn-outline-secondary w-100 preset-btn"
+                  data-preset="three">Three Body</button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── Canvas ─────────────────────────────────────────────────────── -->
+    <main class="flex-grow-1 position-relative overflow-hidden">
+      <canvas id="sim-canvas"></canvas>
+
+      <!-- Stats overlay -->
+      <div class="position-absolute top-0 end-0 p-2 text-secondary"
+           style="font-size:0.75rem; font-family:monospace; pointer-events:none; line-height:1.6;">
+        <div>tick     <span id="ov-tick" class="text-light ms-1">–</span></div>
+        <div>sim_time <span id="ov-simtime" class="text-light ms-1">–</span></div>
+        <div>bodies   <span id="ov-bodies" class="text-light ms-1">–</span></div>
+        <div>status   <span id="ov-status" class="text-light ms-1">–</span></div>
+        <div class="border-top border-secondary mt-1 pt-1">
+          <div>KE  <span id="ov-ke" class="text-warning ms-1">–</span></div>
+          <div>PE  <span id="ov-pe" class="text-info ms-1">–</span></div>
+          <div>E   <span id="ov-e"  class="text-light ms-1">–</span></div>
+          <div>|p| <span id="ov-p"  class="text-secondary ms-1">–</span></div>
+        </div>
+      </div>
+
+      <!-- Hint -->
+      <div class="position-absolute bottom-0 start-0 p-2 text-secondary"
+           style="font-size:0.7rem; pointer-events:none;">
+        scroll to zoom &middot; drag to pan &middot; double-click to reset view
+      </div>
+
+      <!-- ── Body inspector panel (toggled) ──────────────────────────── -->
+      <div id="bodies-panel"
+           class="position-absolute bottom-0 start-0 end-0 d-none"
+           style="z-index:20; pointer-events:none; padding:0 0 28px 0;">
+        <div class="mx-2 card border-secondary"
+             style="background:rgba(8,12,22,0.93); pointer-events:auto; max-height:42vh;">
+
+          <!-- panel header -->
+          <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center border-secondary">
+            <span class="small text-secondary">
+              Body inspector
+              &mdash; <span id="bp-count" class="text-light">0</span> bodies
+            </span>
+            <button id="btn-close-bodies"
+                    class="btn-close btn-close-white"
+                    style="font-size:0.6rem;" aria-label="Close"></button>
+          </div>
+
+          <!-- scrollable table -->
+          <div class="overflow-auto" style="max-height:36vh;">
+            <table class="table table-dark table-sm table-hover mb-0"
+                   style="font-size:0.72rem; font-family:monospace; white-space:nowrap;">
+              <thead style="position:sticky; top:0; background:#0d1117;">
+                <tr class="text-secondary">
+                  <th class="ps-2">id</th>
+                  <th class="text-end">x</th>
+                  <th class="text-end">y</th>
+                  <th class="text-end">vx</th>
+                  <th class="text-end">vy</th>
+                  <th class="text-end">|v|</th>
+                  <th class="text-end">mass</th>
+                  <th class="text-end pe-2">radius</th>
+                </tr>
+              </thead>
+              <tbody id="bodies-tbody"></tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ── Event log ──────────────────────────────────────────────────── -->
+    <aside class="log-panel d-flex flex-column border-start border-secondary bg-black flex-shrink-0">
+      <div class="px-2 py-1 border-bottom border-secondary text-secondary small">
+        Event Log
+      </div>
+      <div id="event-log" class="flex-grow-1 overflow-auto p-2"
+           style="font-size:0.7rem; font-family:monospace;"></div>
+    </aside>
+
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package sim.v1;
+
+option go_package = "astro-sim/proto/sim/v1;simpb";
+
+service SimulationService {
+  // Один двунаправленный стрим на WS-сессию.
+  rpc Connect(stream ClientCommand) returns (stream ServerMessage);
+}
+
+enum Integrator {
+  INTEGRATOR_UNSPECIFIED = 0;
+  INTEGRATOR_EULER = 1;
+  INTEGRATOR_VELOCITY_VERLET = 2;
+  INTEGRATOR_RK4 = 3;
+}
+
+enum CollisionPolicy {
+  COLLISION_POLICY_UNSPECIFIED = 0;
+  COLLISION_POLICY_MERGE = 1;
+}
+
+enum SimulationStatus {
+  SIMULATION_STATUS_UNSPECIFIED = 0;
+  SIMULATION_STATUS_IDLE = 1;
+  SIMULATION_STATUS_RUNNING = 2;
+  SIMULATION_STATUS_PAUSED = 3;
+  SIMULATION_STATUS_STOPPED = 4;
+}
+
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_VALIDATION = 1;
+  ERROR_CODE_NOT_FOUND = 2;
+  ERROR_CODE_INVALID_STATE = 3;
+  ERROR_CODE_INTERNAL = 4;
+  ERROR_CODE_CONFLICT = 5;
+}
+
+message Vec2 {
+  double x = 1;
+  double y = 2;
+}
+
+message Body {
+  string id = 1;
+  Vec2 pos = 2;
+  Vec2 vel = 3;
+  double mass = 4;
+  double radius = 5;
+}
+
+message Settings {
+  // Шаг интегрирования физики в simulation seconds.
+  double dt = 1;
+  // Частота отправки WorldState наружу. Не равна частоте физических шагов.
+  uint32 state_hz = 2;
+  double g = 3;
+  double softening = 4;
+  Integrator integrator = 5;
+  CollisionPolicy collision_policy = 6;
+}
+
+message SettingsPatch {
+  optional double dt = 1;
+  optional uint32 state_hz = 2;
+  optional double g = 3;
+  optional double softening = 4;
+  optional Integrator integrator = 5;
+  optional CollisionPolicy collision_policy = 6;
+}
+
+message CreateSessionCommand {
+  Settings settings = 1;
+  repeated Body initial_bodies = 2;
+}
+
+message StartCommand {}
+message PauseCommand {}
+message StopCommand {}
+
+message UpdateSettingsCommand {
+  SettingsPatch patch = 1;
+}
+
+message AddBodyCommand {
+  Body body = 1;
+}
+
+message RemoveBodyCommand {
+  string body_id = 1;
+}
+
+message ClientCommand {
+  // Для create_session может быть пустым. Для остальных команд обязателен.
+  string session_id = 1;
+  // Корреляция запрос/ответ (удобно для gateway/UI).
+  string request_id = 2;
+  int64 sent_at_unix_ms = 3;
+
+  oneof command {
+    CreateSessionCommand create_session = 10;
+    StartCommand start = 11;
+    PauseCommand pause = 12;
+    StopCommand stop = 13;
+    UpdateSettingsCommand update_settings = 14;
+    AddBodyCommand add_body = 15;
+    RemoveBodyCommand remove_body = 16;
+  }
+}
+
+message SessionCreatedEvent {
+  string session_id = 1;
+  SimulationStatus status = 2;
+  Settings settings = 3;
+  string request_id = 4;
+}
+
+message CommandAckEvent {
+  string request_id = 1;
+  string message = 2;
+}
+
+message MergeEvent {
+  uint64 tick = 1;
+  string left_body_id = 2;
+  string right_body_id = 3;
+  Body merged_body = 4;
+}
+
+message WorldStateEvent {
+  uint64 tick = 1;
+  double sim_time = 2;
+  SimulationStatus status = 3;
+  repeated Body bodies = 4;
+}
+
+message ErrorEvent {
+  ErrorCode code = 1;
+  string message = 2;
+  bool fatal = 3;
+  string related_request_id = 4;
+}
+
+message ServerMessage {
+  string session_id = 1;
+  int64 sent_at_unix_ms = 2;
+
+  oneof event {
+    SessionCreatedEvent session_created = 10;
+    CommandAckEvent ack = 11;
+    WorldStateEvent world_state = 12;
+    MergeEvent merge = 13;
+    ErrorEvent error = 14;
+  }
+}

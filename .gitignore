@@ -1,0 +1,61 @@
+# Binaries / build artifacts
+/bin/
+/dist/
+/build/
+/out/
+
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go build/test/cache artifacts
+coverage.out
+coverage.html
+*.cover
+*.prof
+*.pprof
+
+# Local runtime files
+*.pid
+.sim.pid
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editors
+.idea/
+.vscode/
+*.iml
+
+# Claude local settings
+.claude/
+
+# Environment / local config
+.env
+.env.*
+!.env.example
+
+# Docker / compose local overrides
+docker-compose.override.yml
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# Generated archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.rar
+*.7z

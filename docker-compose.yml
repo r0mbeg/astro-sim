@@ -1,0 +1,30 @@
+services:
+  sim-service:
+    build:
+      context: .
+      dockerfile: sim-service/Dockerfile
+    container_name: astro-sim__sim-service
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: astro-sim__gateway
+    environment:
+      - SIM_SERVICE_ADDR=sim-service:50051
+      - GATEWAY_ADDR=:8080
+    depends_on:
+      - sim-service
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    container_name: astro-sim__frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - gateway
+    restart: unless-stopped

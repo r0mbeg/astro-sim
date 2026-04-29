@@ -1,0 +1,9 @@
+go 1.25
+
+toolchain go1.25
+
+use (
+	./gateway
+	./proto
+	./sim-service
+)

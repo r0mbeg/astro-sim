@@ -1,0 +1,150 @@
+version: '3'
+
+vars:
+  GOLANGCI_LINT_VERSION: 'v2.1.5'
+  GCI_VERSION:           'v0.13.6'
+  GOFUMPT_VERSION:       'v0.8.0'
+  BUF_VERSION:           '1.53.0'
+  PROTOC_GEN_GO_VERSION:      'v1.36.6'
+  PROTOC_GEN_GO_GRPC_VERSION: 'v1.5.1'
+
+  BIN_DIR:            '{{.ROOT_DIR}}/bin'
+  GOLANGCI_LINT:      '{{.BIN_DIR}}/golangci-lint'
+  GCI:                '{{.BIN_DIR}}/gci'
+  GOFUMPT:            '{{.BIN_DIR}}/gofumpt'
+  BUF:                '{{.BIN_DIR}}/buf'
+  PROTOC_GEN_GO:      '{{.BIN_DIR}}/protoc-gen-go'
+  PROTOC_GEN_GO_GRPC: '{{.BIN_DIR}}/protoc-gen-go-grpc'
+
+tasks:
+
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  # ── Docker ───────────────────────────────────────────────────────────────────
+
+  build:
+    desc: Build Docker images
+    cmds:
+      - docker compose build
+
+  up:
+    desc: Start all services
+    cmds:
+      - docker compose up -d
+
+  down:
+    desc: Stop all services
+    cmds:
+      - docker compose down
+
+  restart:
+    desc: Restart all services
+    cmds:
+      - docker compose restart
+
+  logs:
+    desc: Follow logs (all services)
+    cmds:
+      - docker compose logs -f
+
+  logs-sim:
+    desc: Follow sim-service logs
+    cmds:
+      - docker compose logs -f sim-service
+
+  logs-gateway:
+    desc: Follow gateway logs
+    cmds:
+      - docker compose logs -f gateway
+
+  ps:
+    desc: Show container status
+    cmds:
+      - docker compose ps
+
+  clean:
+    desc: Remove containers and images
+    cmds:
+      - docker compose down --rmi all
+
+  # ── Proto ─────────────────────────────────────────────────────────────────────
+
+  install-buf:
+    desc: Install buf into ./bin
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - GOBIN={{.BIN_DIR}} go install github.com/bufbuild/buf/cmd/buf@v{{.BUF_VERSION}}
+    status:
+      - test -x {{.BUF}}
+
+  proto:install-plugins:
+    desc: Install protoc-gen-go and protoc-gen-go-grpc into ./bin
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - GOBIN={{.BIN_DIR}} go install google.golang.org/protobuf/cmd/protoc-gen-go@{{.PROTOC_GEN_GO_VERSION}}
+      - GOBIN={{.BIN_DIR}} go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@{{.PROTOC_GEN_GO_GRPC_VERSION}}
+    status:
+      - test -x {{.PROTOC_GEN_GO}}
+      - test -x {{.PROTOC_GEN_GO_GRPC}}
+
+  proto:lint:
+    desc: Lint .proto files with buf
+    deps: [install-buf]
+    cmds:
+      - '{{.BUF}} lint'
+
+  proto:gen:
+    desc: Generate Go code from .proto (runs buf lint first)
+    deps: [install-buf, proto:install-plugins, proto:lint]
+    cmds:
+      - PATH={{.BIN_DIR}}:$PATH {{.BUF}} generate
+
+  # ── Code quality ──────────────────────────────────────────────────────────────
+
+  install-golangci-lint:
+    desc: Install golangci-lint into ./bin
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - GOBIN={{.BIN_DIR}} go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+    status:
+      - test -x {{.GOLANGCI_LINT}}
+
+  lint:
+    desc: Run golangci-lint on all modules
+    deps: [install-golangci-lint]
+    cmds:
+      - cd sim-service && {{.GOLANGCI_LINT}} run ./... --config=../.golangci.yml
+      - cd gateway     && {{.GOLANGCI_LINT}} run ./... --config=../.golangci.yml
+
+  install-formatters:
+    desc: Install gofumpt and gci into ./bin
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - GOBIN={{.BIN_DIR}} go install mvdan.cc/gofumpt@{{.GOFUMPT_VERSION}}
+      - GOBIN={{.BIN_DIR}} go install github.com/daixiang0/gci@{{.GCI_VERSION}}
+    status:
+      - test -x {{.GOFUMPT}}
+      - test -x {{.GCI}}
+
+  format:
+    desc: Format code with gofumpt + gci (proto/ is never touched)
+    deps: [install-formatters]
+    cmds:
+      - '{{.GOFUMPT}} -extra -w sim-service gateway'
+      - '{{.GCI}} write -s standard -s default -s "prefix(astro-sim/)" sim-service gateway'
+
+  vet:
+    desc: Run go vet on all modules
+    cmds:
+      - cd proto       && go vet ./...
+      - cd sim-service && go vet ./...
+      - cd gateway     && go vet ./...
+
+  test:
+    desc: Run tests with race detector
+    cmds:
+      - cd sim-service && go test -race -count=1 ./...
+      - cd gateway     && go test -race -count=1 ./...

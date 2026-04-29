@@ -1,0 +1,60 @@
+* { box-sizing: border-box; }
+
+body { overflow: hidden; }
+
+/* ── Layout ───────────────────────────────────────────────────────────────── */
+
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+}
+
+.log-panel {
+  width: 240px;
+  min-width: 240px;
+}
+
+#sim-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#sim-canvas:active { cursor: grabbing; }
+
+/* ── Scrollbars ───────────────────────────────────────────────────────────── */
+
+::-webkit-scrollbar            { width: 4px; height: 4px; }
+::-webkit-scrollbar-track      { background: #111; }
+::-webkit-scrollbar-thumb      { background: #333; border-radius: 2px; }
+
+/* ── Log entries ──────────────────────────────────────────────────────────── */
+
+.log-entry                     { padding: 2px 0; border-bottom: 1px solid #1a1a1a; }
+.log-entry.ev-error            { color: #ff6b6b; }
+.log-entry.ev-merge            { color: #ffd93d; }
+.log-entry.ev-ack              { color: #6bcb77; }
+.log-entry.ev-session          { color: #4d96ff; }
+.log-entry.ev-world            { color: #444; }
+.log-entry.ev-conn             { color: #aaa; }
+
+/* ── Body inspector ──────────────────────────────────────────────────────── */
+
+#bodies-panel table th,
+#bodies-panel table td  { padding: 3px 8px; }
+
+#btn-toggle-bodies.active {
+  background-color: rgba(255,255,255,0.08);
+  border-color: #6c757d;
+}
+
+/* ── Bootstrap dark form overrides ───────────────────────────────────────── */
+
+.form-control:focus,
+.form-select:focus {
+  background-color: #1a1a1a;
+  border-color: #495057;
+  color: #f8f9fa;
+  box-shadow: none;
+}

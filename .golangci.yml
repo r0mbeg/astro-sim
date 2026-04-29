@@ -1,0 +1,97 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # Correctness
+    - errcheck        # unchecked errors
+    - gosimple        # simplification suggestions
+    - govet           # go vet checks
+    - ineffassign     # unused assignments
+    - staticcheck     # SA*, S*, QF* checks
+    - unused          # unused code
+
+    # Style / quality
+    - cyclop          # cyclomatic complexity
+    - dupl            # code duplication
+    - gocognit        # cognitive complexity
+    - gocritic        # opinionated code checks
+    - godot           # comment formatting
+    - gofumpt         # stricter gofmt
+    - goimports       # import ordering
+    - misspell        # typos
+    - prealloc        # slice preallocation hints
+    - predeclared     # shadowing of predeclared identifiers
+    - reassign        # reassignment of package-level vars
+    - unconvert       # unnecessary type conversions
+    - unparam         # unused function parameters
+    - whitespace      # unnecessary blank lines
+
+    # Bugs
+    - bodyclose       # HTTP response body close
+    - contextcheck    # context passing correctness
+    - copylock        # copying types with Mutex
+    - durationcheck   # incorrect time.Duration arithmetic
+    - exhaustive      # missing enum cases in switch
+    - exportloopref   # loop var capture (pre-Go 1.22)
+    - nilerr          # returning nil instead of err
+    - noctx           # HTTP requests without context
+    - rowserrcheck    # sql.Rows.Err check
+    - sqlclosecheck   # sql.Rows/Stmt close
+
+linters-settings:
+  cyclop:
+    # Physics functions (RK4, collision cascade) are legitimately complex.
+    max-complexity: 20
+    package-average: 10.0
+
+  gocognit:
+    min-complexity: 30
+
+  dupl:
+    threshold: 150
+
+  gocritic:
+    enabled-tags:
+      - diagnostic
+      - style
+      - performance
+    disabled-checks:
+      - paramTypeCombine   # verbose but sometimes intentional
+      - whyNoLint
+
+  godot:
+    scope: toplevel
+    capital: false
+
+  gofumpt:
+    extra-rules: true
+
+  exhaustive:
+    default-signifies-exhaustive: true
+
+issues:
+  exclude-rules:
+    # Generated proto files — never lint these.
+    - path: '(\.pb\.go|_grpc\.pb\.go)$'
+      linters:
+        - cyclop
+        - dupl
+        - errcheck
+        - exhaustive
+        - gocognit
+        - gocritic
+        - godot
+        - gofumpt
+        - goimports
+        - staticcheck
+        - unused
+
+    # Test files get a bit more latitude.
+    - path: '_test\.go$'
+      linters:
+        - dupl
+        - unparam
+
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -1,0 +1,15 @@
+version: v1
+name: buf.build/local/astro-sim
+lint:
+  use:
+    - STANDARD
+  ignore_only:
+    # Connect uses shared envelope types (ClientCommand / ServerMessage) for the
+    # bidirectional stream instead of per-RPC request/response structs — intentional.
+    RPC_REQUEST_STANDARD_NAME:
+      - sim/v1/sim.proto
+    RPC_RESPONSE_STANDARD_NAME:
+      - sim/v1/sim.proto
+breaking:
+  use:
+    - FILE
